@@ -15,10 +15,51 @@
 </head>
 <body>
   <h1>Meine Tools</h1>
-  <ul>
-    <!-- Neues Tool: eine Zeile kopieren, Dateiname und Titel anpassen -->
-    <li><a href="wuerfel.html">Würfel</a></li>
-    <li><a href="timer.html">Timer</a></li>
-  </ul>
+  <p id="status">Lade Liste …</p>
+  <ul id="liste"></ul>
+
+  <script>
+    // Listet automatisch alle HTML-Dateien des Repos auf (über die GitHub-API).
+    const status = document.getElementById("status");
+    const liste = document.getElementById("liste");
+
+    // "ordner/mein-tool.html" -> "Mein tool", "quiz/index.html" -> "Quiz"
+    function titel(pfad) {
+      const name = pfad.replace(/\/index\.html?$/i, "").split("/").pop()
+        .replace(/\.html?$/i, "").replace(/[-_]+/g, " ").trim();
+      return name.charAt(0).toUpperCase() + name.slice(1);
+    }
+
+    async function laden() {
+      if (!location.hostname.endsWith(".github.io")) {
+        status.textContent = "Die Liste funktioniert nur online auf GitHub Pages.";
+        return;
+      }
+      const user = location.hostname.split(".")[0];
+      const erster = location.pathname.split("/")[1];
+      const repo = erster && !/\.html?$/i.test(erster) ? erster : location.hostname;
+      try {
+        const antwort = await fetch(`https://api.github.com/repos/${user}/${repo}/git/trees/HEAD?recursive=1`);
+        if (!antwort.ok) throw new Error("HTTP " + antwort.status);
+        const daten = await antwort.json();
+        const dateien = daten.tree
+          .filter(d => d.type === "blob" && /\.html?$/i.test(d.path) && d.path !== "index.html")
+          .map(d => d.path)
+          .sort((a, b) => titel(a).localeCompare(titel(b), "de"));
+        for (const pfad of dateien) {
+          const a = document.createElement("a");
+          a.href = pfad.split("/").map(encodeURIComponent).join("/");
+          a.textContent = titel(pfad);
+          const li = document.createElement("li");
+          li.append(a);
+          liste.append(li);
+        }
+        status.textContent = dateien.length ? "" : "Noch keine Tools hochgeladen.";
+      } catch (fehler) {
+        status.textContent = "Liste konnte nicht geladen werden (" + fehler.message + "). Versuche es später noch einmal.";
+      }
+    }
+    laden();
+  </script>
 </body>
 </html>
